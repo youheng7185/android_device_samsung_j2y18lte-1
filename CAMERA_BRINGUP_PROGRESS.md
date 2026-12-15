@@ -790,3 +790,26 @@ CameraProviderManager: Camera provider legacy/0 ready with 2 camera devices
 No `CANNOT LINK` or camera-app `ArrayIndexOutOfBoundsException` is present, and
 SR846 sessions start/stop normally. Remaining follow-up is cosmetic front
 preview brightness and removal of temporary debug props/kernel log spam.
+
+## 2026-12-15 QS rear flashlight via sysfs
+
+The provider exposes only legacy HAL1/API1 devices, so Camera2 static flash
+metadata and `CameraManager.setTorchMode()` cannot control the rear LED. The
+stock HAL `getFlashInfo()` also aborts with `stack corruption detected
+(-fstack-protector)` when called against LineageOS 18 `libbinder`.
+
+Working workaround:
+
+- `frameworks/base/.../FlashlightControllerImpl.java` now writes `1`/`0` to
+  `/sys/class/camera/flash/rear_flash` and reports the torch as available.
+- `device/samsung/msm8917-common/rootdir/etc/init.target.rc` applies
+  `chmod 0666` to the front/rear flash nodes so SystemUI (`u0_a144`) can write
+  them.
+- The framework diff is recorded as
+  `patches/0003-frameworks-base-systemui-flashlight-sysfs.patch`.
+
+Validation: QS tile became enabled, toggling it changed the node from
+`flash state: 0` to `flash state: 1`, and the rear LED lit. Toggling again
+returned it to `0`. The current device is SELinux permissive; an enforcing
+build would also need a `platform_app` -> `sysfs_camera` policy rule.
+Still-photo flash remains unsupported by `mm-camera-daemon`.

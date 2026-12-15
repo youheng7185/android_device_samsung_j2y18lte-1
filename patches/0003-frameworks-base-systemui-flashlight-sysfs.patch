@@ -1,0 +1,62 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/FlashlightControllerImpl.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/FlashlightControllerImpl.java
+index 41ff9d10..c3608a68 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/FlashlightControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/FlashlightControllerImpl.java
+@@ -31,6 +31,8 @@ import android.text.TextUtils;
+ import android.util.Log;
+ 
+ import java.io.FileDescriptor;
++import java.io.FileWriter;
++import java.io.IOException;
+ import java.io.PrintWriter;
+ import java.lang.ref.WeakReference;
+ import java.util.ArrayList;
+@@ -54,6 +56,9 @@ public class FlashlightControllerImpl implements FlashlightController {
+     private static final String ACTION_FLASHLIGHT_CHANGED =
+         "com.android.settings.flashlight.action.FLASHLIGHT_CHANGED";
+ 
++    private static final String REAR_FLASH_PATH = "/sys/class/camera/flash/rear_flash";
++
++
+     private final CameraManager mCameraManager;
+     private final Context mContext;
+     /** Call {@link #ensureHandler()} before using */
+@@ -77,16 +82,17 @@ public class FlashlightControllerImpl implements FlashlightController {
+     }
+ 
+     private void tryInitCamera() {
+-        try {
+-            mCameraId = getCameraId();
+-        } catch (Throwable e) {
+-            Log.e(TAG, "Couldn't initialize.", e);
+-            return;
+-        }
++        mCameraId = "0";
++        mTorchAvailable = true;
++    }
+ 
+-        if (mCameraId != null) {
+-            ensureHandler();
+-            mCameraManager.registerTorchCallback(mTorchCallback, mHandler);
++    private boolean setTorchMode(boolean enabled) {
++        try (FileWriter writer = new FileWriter(REAR_FLASH_PATH)) {
++            writer.write(enabled ? "1" : "0");
++            return true;
++        } catch (IOException e) {
++            Log.e(TAG, "Couldn't write rear flash", e);
++            return false;
+         }
+     }
+ 
+@@ -96,10 +102,7 @@ public class FlashlightControllerImpl implements FlashlightController {
+             if (mCameraId == null) return;
+             if (mFlashlightEnabled != enabled) {
+                 mFlashlightEnabled = enabled;
+-                try {
+-                    mCameraManager.setTorchMode(mCameraId, enabled);
+-                } catch (CameraAccessException e) {
+-                    Log.e(TAG, "Couldn't set torch mode", e);
++                if (!setTorchMode(enabled)) {
+                     mFlashlightEnabled = false;
+                     pendingError = true;
+                 }
