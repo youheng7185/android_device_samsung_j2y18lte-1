@@ -1,0 +1,24 @@
+From 309040a0b30e2b166dad2a7c9a838c22df6f6a2d Mon Sep 17 00:00:00 2001
+From: youheng7185 <youheng7185@gmail.com>
+Date: Tue, 15 Dec 2026 08:29:11 +0800
+Subject: [PATCH] cameraserver: Wait for the camera provider
+
+Change-Id: If9e45c12b5254e15a8f5bbc4363fba69d858cfea
+---
+ camera/cameraserver/cameraserver.rc | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/camera/cameraserver/cameraserver.rc b/camera/cameraserver/cameraserver.rc
+index 8f51458..b0fb739 100644
+--- a/camera/cameraserver/cameraserver.rc
++++ b/camera/cameraserver/cameraserver.rc
+@@ -1,5 +1,6 @@
+ service cameraserver /system/bin/cameraserver
+     class main
++    disabled
+     user cameraserver
+     group audio camera input drmrpc
+     ioprio rt 4
+-- 
+2.56.1
+

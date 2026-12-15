@@ -1,0 +1,81 @@
+From deaf90fc0d97a5b6566726326ba992ef559d5c33 Mon Sep 17 00:00:00 2001
+From: youheng7185 <youheng7185@gmail.com>
+Date: Tue, 15 Dec 2026 08:29:11 +0800
+Subject: [PATCH] camera: Add legacy camera compatibility workarounds
+
+Change-Id: I10cb876ad899f5764a3c2360a8e6b66b51229148
+---
+ camera/device/1.0/default/CameraDevice.cpp    | 22 +++++++++++++++++++
+ .../default/LegacyCameraProviderImpl_2_5.cpp  |  2 --
+ 2 files changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/camera/device/1.0/default/CameraDevice.cpp b/camera/device/1.0/default/CameraDevice.cpp
+index cbea3f0..323e413 100644
+--- a/camera/device/1.0/default/CameraDevice.cpp
++++ b/camera/device/1.0/default/CameraDevice.cpp
+@@ -31,6 +31,11 @@ namespace device {
+ namespace V1_0 {
+ namespace implementation {
+ 
++namespace {
++Mutex gActiveDeviceLock;
++CameraDevice* gActiveDevice = nullptr;
++}  // namespace
++
+ using ::android::hardware::graphics::common::V1_0::BufferUsage;
+ using ::android::hardware::graphics::common::V1_0::PixelFormat;
+ 
+@@ -362,6 +367,12 @@ CameraDevice::CameraHeapMemory::~CameraHeapMemory() {
+ camera_memory_t* CameraDevice::sGetMemory(int fd, size_t buf_size, uint_t num_bufs, void *user) {
+     ALOGV("%s", __FUNCTION__);
+     CameraDevice* object = static_cast<CameraDevice*>(user);
++    {
++        Mutex::Autolock _l(gActiveDeviceLock);
++        if (gActiveDevice != nullptr) {
++            object = gActiveDevice;
++        }
++    }
+     if (object->mDeviceCallback == nullptr) {
+         ALOGE("%s: camera HAL request memory while camera is not opened!", __FUNCTION__);
+         return nullptr;
+@@ -724,6 +735,11 @@ Return<Status> CameraDevice::open(const sp<ICameraDeviceCallback>& callback) {
+                 sNotifyCb, sDataCb, sDataCbTimestamp, sGetMemory, this);
+     }
+ 
++    {
++        Mutex::Autolock _l(gActiveDeviceLock);
++        gActiveDevice = this;
++    }
++
+     return getHidlStatus(rc);
+ }
+ 
+@@ -1063,6 +1079,12 @@ void CameraDevice::closeLocked() {
+         }
+         mDevice = nullptr;
+     }
++    {
++        Mutex::Autolock _l(gActiveDeviceLock);
++        if (gActiveDevice == this) {
++            gActiveDevice = nullptr;
++        }
++    }
+ }
+ 
+ }  // namespace implementation
+diff --git a/camera/provider/2.5/default/LegacyCameraProviderImpl_2_5.cpp b/camera/provider/2.5/default/LegacyCameraProviderImpl_2_5.cpp
+index 5233397..e0be773 100644
+--- a/camera/provider/2.5/default/LegacyCameraProviderImpl_2_5.cpp
++++ b/camera/provider/2.5/default/LegacyCameraProviderImpl_2_5.cpp
+@@ -40,8 +40,6 @@ LegacyCameraProviderImpl_2_5::~LegacyCameraProviderImpl_2_5() {}
+ Return<void> LegacyCameraProviderImpl_2_5::notifyDeviceStateChange(
+         hidl_bitfield<DeviceState> newState) {
+     ALOGD("%s: New device state: 0x%" PRIx64, __FUNCTION__, newState);
+-    uint64_t state = static_cast<uint64_t>(newState);
+-    mModule->notifyDeviceStateChange(state);
+     return Void();
+ }
+ 
+-- 
+2.56.1
+
